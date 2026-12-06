@@ -6,51 +6,58 @@
 > flowvibe@0.1.0 build
 > node bin/flowvibe.mjs build examples/*.flow
 
-✔ VIP-84 maps every copied span exactly (16.185753ms)
-✔ contextual words and trivia survive (5.591658ms)
-✔ plans show parallel calls, compensation and gates (6.97793ms)
-✔ negative fixtures, including promoted warnings and exact coordinates (1268.591495ms)
-✔ CLI checks all examples (812.828613ms)
-ℹ tests 5
+building decline
+building smoke
+{"key":"provision:active","delivery":"committed"}
+{"key":"reserve:review","delivery":"committed"}
+{"key":"charge:review","delivery":"committed"}
+✔ declines, failed smoke checks, activation and carrier exceptions (331.720413ms)
+✔ VIP-84 maps every copied span exactly (7.201346ms)
+✔ contextual words and trivia survive (6.412695ms)
+✔ plans show parallel calls, compensation and gates (6.686036ms)
+✔ negative fixtures, including promoted warnings and exact coordinates (853.435318ms)
+✔ CLI checks all examples (510.793895ms)
+✔ check indirect cycles, bounded retries and nested expressions (1.398721ms)
+ℹ tests 7
 ℹ suites 0
-ℹ pass 5
+ℹ pass 7
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2269.791747
-pid 206 run SIGKILL {"id":"24fb31592d8fb575979b3fc0290088e6"}
+ℹ duration_ms 1470.583764
+pid 176 run SIGKILL {"id":"24fb31592d8fb575979b3fc0290088e6"}
 {"key":"provision:north","delivery":"committed"}
 {"id":"24fb31592d8fb575979b3fc0290088e6","timer":"Durable.sleep#1"}
-pid 233 run 0 {"id":"24fb31592d8fb575979b3fc0290088e6"}
+pid 197 run 0 {"id":"24fb31592d8fb575979b3fc0290088e6"}
 {"id":"24fb31592d8fb575979b3fc0290088e6","timer":"Durable.sleep#1"}
 {"id":"24fb31592d8fb575979b3fc0290088e6","parked":"event","name":"engagement"}
 timer journal RunStarted PlanRecorded StepStarted StepCompleted StepStarted StepCompleted ClockScheduled RunSuspended RunSuspended DeferredDone StepStarted StepCompleted RunSuspended
-pid 260 signal 1 Expected boolean
+pid 217 signal 1 Expected boolean
   at ["activated"]
-pid 282 signal 0 {"id":"24fb31592d8fb575979b3fc0290088e6","delivered":"engagement"}
-pid 309 run 0 {"id":"24fb31592d8fb575979b3fc0290088e6"}
+pid 232 signal 0 {"id":"24fb31592d8fb575979b3fc0290088e6","delivered":"engagement"}
+pid 252 run 0 {"id":"24fb31592d8fb575979b3fc0290088e6"}
 {"key":"reminder:north","delivery":"committed"}
 {"id":"24fb31592d8fb575979b3fc0290088e6","result":"reminded"}
 PASS timer retained one schedule and one provisioning attempt
-pid 337 run SIGKILL {"id":"1d6160f1e5e407e1f0b9406583b6f804"}
+pid 272 run SIGKILL {"id":"1d6160f1e5e407e1f0b9406583b6f804"}
 building v1
 {"id":"1d6160f1e5e407e1f0b9406583b6f804","parked":"approval","name":"ship","request":{"kind":"confirm","prompt":"Deploy v1 sha256 f2ed650f15f224fa0836d26fabb81f0e219e1e3515d41640040073b222ffcbfd","maxAttempts":10}}
-pid 364 approve 0 {"id":"1d6160f1e5e407e1f0b9406583b6f804","delivered":"ship"}
-pid 391 run 0 {"id":"1d6160f1e5e407e1f0b9406583b6f804"}
+pid 292 approve 0 {"id":"1d6160f1e5e407e1f0b9406583b6f804","delivered":"ship"}
+pid 312 run 0 {"id":"1d6160f1e5e407e1f0b9406583b6f804"}
 {"key":"deploy:v1","delivery":"committed"}
 {"key":"rollback:deploy:v1","delivery":"committed"}
 {"id":"1d6160f1e5e407e1f0b9406583b6f804","result":"rollback:deploy:v1"}
-pid 418 approve 1 Expected open approval and boolean
+pid 332 approve 1 Expected open approval and boolean
 PASS approval, independent answer, replay and compensation
-pid 442 run SIGKILL {"id":"a6bbfa017ae68b8c7eda4e1209f006b2"}
+pid 349 run SIGKILL {"id":"a6bbfa017ae68b8c7eda4e1209f006b2"}
 {"key":"reserve:o1","delivery":"committed"}
 {"key":"charge:o1","delivery":"committed"}
-pid 469 run 0 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2"}
+pid 369 run 0 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2"}
 {"key":"charge:o1","delivery":"duplicate"}
 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2","parked":"event","name":"carrier"}
-pid 496 signal 0 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2","delivered":"carrier"}
-pid 523 run 0 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2"}
+pid 389 signal 0 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2","delivered":"carrier"}
+pid 409 run 0 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2"}
 {"key":"ship:o1","delivery":"committed"}
 {"id":"a6bbfa017ae68b8c7eda4e1209f006b2","result":"ship:o1"}
 PASS charge:o1 two attempts, one receipt {"cents":1999,"currency":"USD"}
