@@ -1,0 +1,21 @@
+import { SqliteClient } from "@effect/sql-sqlite-node"
+task Echo {
+  effect call(id: string): string!never {
+    try Console.log("executed")
+    return id
+  }
+}
+export workflow Probe {
+  effect call(id: string) {
+    const value = try Echo(id)
+    try Experimental.Durable.sleep(20)
+    return value
+  }
+}
+export effect function main() {
+  const engine = Layer.provide(Experimental.Durable.layerSql, SqliteClient.layer({ filename: "probe.db" }))
+  provide Layer.provideMerge(Probe.layer, engine) {
+    try Console.log(try Probe("stored"))
+  }
+}
+await runPromise(main())
