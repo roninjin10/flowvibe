@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { lower, analyze } from "../src/compiler.mjs";
+import { moduleFor, compile } from "../src/project.mjs";
+import { spawnSync } from "node:child_process";
+const read = (p) => readFileSync(p, "utf8");
+const files = readdirSync("examples")
+  .filter((x) => x.endsWith(".flow"))
+  .map((x) => "examples/" + x);
+
+test("VIP-84 maps every copied span exactly", () => {
+  for (const file of files) {
+    const { source, code, segments } = moduleFor(file);
+    const src = source.split("\n"),
+      out = code.split("\n");
+    assert.equal(src.length, out.length);
+    const slice = (lines, x) =>
+      lines[x.line - 1].slice(x.column - 1, x.column - 1 + x.length);
+    for (const s of segments)
+      assert.equal(slice(src, s.source), slice(out, s.lowered));
+    assert.ok(existsSync("dist/" + file + ".d.vibe.ts"));
+    const map = JSON.parse(read("dist/" + file + ".js.map"));
+    assert.equal(map.sourcesContent[0], source);
+    assert.ok(map.mappings.length);
+  }
+});
+test("contextual words and trivia survive", () => {
+  const source = [
+    "const flow = 1",
+    "const step = { signal: /step X {/ }",
+    "/*",
+    "flow Hidden {",
+    "*/",
+    "const msg = " + String.fromCharCode(96) + "",
+    "step Text {",
+    String.fromCharCode(96),
+    "const timer = (approval: number) => approval",
+    "const compensate = timer(1)",
+  ].join("\r\n");
+  assert.equal(lower({ source }).code, source);
+  assert.deepEqual(analyze({ source }).plan.nodes, []);
+});
+test("plans show parallel calls, compensation and gates", () => {
+  const plan = (name) =>
+    moduleFor("examples/" + name + ".flow").plan.nodes.at(-1);
+  assert.deepEqual(
+    plan("order-fulfillment")
+      .calls.filter((c) => c.parallel)
+      .map((c) => c.name),
+    ["Label", "Invoice"],
+  );
+  assert.deepEqual(
+    plan("release-approval").gates.map((g) => g.kind),
+    ["approval", "compensate"],
+  );
+  assert.deepEqual(
+    plan("saas-onboarding").gates.map((g) => g.kind),
+    ["timer", "signal"],
+  );
+});
+test("negative fixtures, including promoted warnings and exact coordinates", () => {
+  const expected = {
+    clock: [2, "EK5505"],
+    random: [2, "EK5505"],
+    global: [3, "EK5505"],
+    loop: [2, "EK5506"],
+    assign: [2, "EK5506"],
+    cycle: [2, "EK5507", "FV1004"],
+    boundary: [2, "EK2109"],
+    tier: [1, "EK5801"],
+    retry: [2, "FV1002", "EK5509"],
+    key: [1, "FV1001"],
+    unknown: [2, "FV1003"],
+    type: [2, "TS2345"],
+    outside: [4, "EK5502"],
+    effect: [2, "EK5504"],
+    duplicate: [2, "FV1005"],
+  };
+  const paths = Object.keys(expected).map(
+    (k) => "test/fixtures/bad-" + k + ".flow",
+  );
+  assert.throws(
+    () => compile(paths),
+    (e) => {
+      for (const [k, [line, ...codes]] of Object.entries(expected)) {
+        for (const code of codes)
+          assert.ok(
+            e.message
+              .split("\n")
+              .some(
+                (s) =>
+                  s.startsWith(
+                    "test/fixtures/bad-" + k + ".flow(" + line + ",",
+                  ) && s.includes(code),
+              ),
+            code + " " + e.message,
+          );
+      }
+      assert.match(e.message, /bad-type.flow\(2,9\): error TS2345/);
+      return true;
+    },
+  );
+  assert.throws(
+    () => compile(["test/fixtures/bad-tier.flow"]),
+    /warning EK5801/,
+  );
+});
+test("CLI checks all examples", () => {
+  const run = spawnSync(
+    process.execPath,
+    ["bin/flowvibe.mjs", "check", ...files],
+    { encoding: "utf8" },
+  );
+  assert.equal(run.status, 0, run.stderr);
+});
