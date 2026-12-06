@@ -1,0 +1,68 @@
+{
+  "fileName": "examples/saas-onboarding.flow",
+  "nodes": [
+    {
+      "kind": "task",
+      "name": "Provision",
+      "line": 6,
+      "column": 6,
+      "exported": false,
+      "tier": "compensable",
+      "calls": [],
+      "gates": []
+    },
+    {
+      "kind": "task",
+      "name": "Reminder",
+      "line": 13,
+      "column": 6,
+      "exported": false,
+      "tier": "irreversible",
+      "calls": [],
+      "gates": [],
+      "idempotency": "(tenant: string) => \"reminder:\" + tenant"
+    },
+    {
+      "kind": "workflow",
+      "name": "Onboard",
+      "line": 21,
+      "column": 13,
+      "exported": true,
+      "calls": [
+        {
+          "name": "Provision",
+          "line": 23,
+          "column": 9,
+          "parallel": false
+        },
+        {
+          "name": "Reminder",
+          "line": 27,
+          "column": 9,
+          "parallel": false
+        }
+      ],
+      "gates": [
+        {
+          "kind": "timer",
+          "line": 24,
+          "binding": "cooldown",
+          "target": "(delayMs)"
+        },
+        {
+          "kind": "signal",
+          "line": 25,
+          "target": "engagement"
+        }
+      ]
+    }
+  ],
+  "signals": [
+    {
+      "name": "engagement",
+      "line": 4,
+      "key": "engagement"
+    }
+  ],
+  "diagnostics": []
+}

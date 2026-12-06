@@ -1,0 +1,102 @@
+{
+  "fileName": "examples/release-approval.flow",
+  "nodes": [
+    {
+      "kind": "task",
+      "name": "BuildArtifact",
+      "line": 7,
+      "column": 6,
+      "exported": false,
+      "tier": "sealed",
+      "calls": [],
+      "gates": []
+    },
+    {
+      "kind": "task",
+      "name": "SmokeCheck",
+      "line": 16,
+      "column": 6,
+      "exported": false,
+      "tier": "sealed",
+      "calls": [],
+      "gates": []
+    },
+    {
+      "kind": "task",
+      "name": "Deploy",
+      "line": 24,
+      "column": 6,
+      "exported": false,
+      "tier": "irreversible",
+      "calls": [],
+      "gates": [],
+      "idempotency": "deployKey",
+      "retry": {
+        "initialMs": 100,
+        "factor": 2,
+        "maxMs": 1000,
+        "maxAttempts": 3
+      }
+    },
+    {
+      "kind": "task",
+      "name": "Rollback",
+      "line": 33,
+      "column": 6,
+      "exported": false,
+      "tier": "irreversible",
+      "calls": [],
+      "gates": [],
+      "idempotency": "(receipt: string) => \"rollback:\" + receipt"
+    },
+    {
+      "kind": "workflow",
+      "name": "Release",
+      "line": 41,
+      "column": 13,
+      "exported": true,
+      "calls": [
+        {
+          "name": "BuildArtifact",
+          "line": 43,
+          "column": 26,
+          "parallel": false
+        },
+        {
+          "name": "SmokeCheck",
+          "line": 44,
+          "column": 24,
+          "parallel": false
+        },
+        {
+          "name": "Deploy",
+          "line": 48,
+          "column": 25,
+          "parallel": false
+        },
+        {
+          "name": "Rollback",
+          "line": 50,
+          "column": 29,
+          "parallel": false
+        }
+      ],
+      "gates": [
+        {
+          "kind": "approval",
+          "line": 46,
+          "binding": "ship",
+          "target": "(\"ship\", \"Deploy \" + artifact.version + \" sha256 \" + artifact.hash, { timeout: \"6 hours\" })"
+        },
+        {
+          "kind": "compensate",
+          "line": 50,
+          "binding": "restored",
+          "target": "Rollback(receipt)"
+        }
+      ]
+    }
+  ],
+  "signals": [],
+  "diagnostics": []
+}

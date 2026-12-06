@@ -1,0 +1,117 @@
+{
+  "fileName": "examples/order-fulfillment.flow",
+  "nodes": [
+    {
+      "kind": "task",
+      "name": "Reserve",
+      "line": 8,
+      "column": 6,
+      "exported": false,
+      "tier": "compensable",
+      "calls": [],
+      "gates": []
+    },
+    {
+      "kind": "task",
+      "name": "Charge",
+      "line": 19,
+      "column": 6,
+      "exported": false,
+      "tier": "irreversible",
+      "calls": [],
+      "gates": [],
+      "idempotency": "paymentKey",
+      "retry": {
+        "initialMs": 50,
+        "factor": 2,
+        "maxMs": 500,
+        "maxAttempts": 4
+      }
+    },
+    {
+      "kind": "task",
+      "name": "Label",
+      "line": 28,
+      "column": 6,
+      "exported": false,
+      "tier": "sealed",
+      "calls": [],
+      "gates": []
+    },
+    {
+      "kind": "task",
+      "name": "Invoice",
+      "line": 34,
+      "column": 6,
+      "exported": false,
+      "tier": "sealed",
+      "calls": [],
+      "gates": []
+    },
+    {
+      "kind": "task",
+      "name": "Finalize",
+      "line": 40,
+      "column": 6,
+      "exported": false,
+      "tier": "irreversible",
+      "calls": [],
+      "gates": [],
+      "idempotency": "(id: string) => \"ship:\" + id"
+    },
+    {
+      "kind": "workflow",
+      "name": "Fulfill",
+      "line": 48,
+      "column": 13,
+      "exported": true,
+      "calls": [
+        {
+          "name": "Reserve",
+          "line": 50,
+          "column": 9,
+          "parallel": false
+        },
+        {
+          "name": "Charge",
+          "line": 51,
+          "column": 25,
+          "parallel": false
+        },
+        {
+          "name": "Label",
+          "line": 52,
+          "column": 39,
+          "parallel": true
+        },
+        {
+          "name": "Invoice",
+          "line": 52,
+          "column": 53,
+          "parallel": true
+        },
+        {
+          "name": "Finalize",
+          "line": 55,
+          "column": 16,
+          "parallel": false
+        }
+      ],
+      "gates": [
+        {
+          "kind": "signal",
+          "line": 53,
+          "target": "carrier"
+        }
+      ]
+    }
+  ],
+  "signals": [
+    {
+      "name": "carrier",
+      "line": 6,
+      "key": "carrier"
+    }
+  ],
+  "diagnostics": []
+}
