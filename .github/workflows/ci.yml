@@ -17,4 +17,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm pack --dry-run
+      - run: npm run bench
+      - run: bash test/package.sh
