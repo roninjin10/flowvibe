@@ -1,0 +1,3 @@
+step Typed {
+ effect call(): string!never { return 42 }
+}

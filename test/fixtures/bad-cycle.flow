@@ -1,0 +1,3 @@
+flow Recursive {
+ effect call(id: string): string!never { return try Recursive(id) }
+}

@@ -1,0 +1,4 @@
+step Retry {
+ retry = {initialMs:1, factor:2, maxMs:4}
+ effect call(): string!never { return "ok" }
+}

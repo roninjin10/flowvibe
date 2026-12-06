@@ -1,0 +1,57 @@
+import { deliver } from "flowvibe/destination"
+
+schema Order { id: string; sku: string; cents: number; address: string }
+schema Carrier { tracking: string; accepted: boolean }
+schema error InvalidOrder { reason: string }
+signal carrier = ("carrier", Carrier)
+
+step Reserve {
+  tier = "compensable"
+  effect call(order: Order): string!(InvalidOrder | string) {
+    if (!order.sku || !order.id || !order.address || !Number.isSafeInteger(order.cents) || order.cents <= 0) {
+      throw new InvalidOrder({ reason: "invalid order" })
+    }
+    return try Effect.try({ try: () => deliver("reserve:" + order.id, order.sku), catch: (e) => String(e) })
+  }
+}
+
+const paymentKey = (order: Order) => "charge:" + order.id
+step Charge {
+  tier = "irreversible"
+  idempotency = paymentKey
+  retry = { initialMs: 50, factor: 2, maxMs: 500, maxAttempts: 4 }
+  effect call(order: Order): string!string {
+    return try Effect.try({ try: () => deliver(paymentKey(order), JSON.stringify({ cents: order.cents, currency: "USD" })), catch: (e) => String(e) })
+  }
+}
+
+step Label {
+  effect call(order: Order): string!never {
+    return order.sku + " to " + order.address
+  }
+}
+
+step Invoice {
+  effect call(order: Order, receipt: string): string!never {
+    return receipt + " USD " + (try Effect.orDie(Effect.try(() => (order.cents / 100).toFixed(2))))
+  }
+}
+
+step Finalize {
+  tier = "irreversible"
+  idempotency = (id: string) => "ship:" + id
+  effect call(id: string, label: string, invoice: string, tracking: string): string!string {
+    return try Effect.try({ try: () => deliver("ship:" + id, JSON.stringify({ label, invoice, tracking })), catch: (e) => String(e) })
+  }
+}
+
+export flow Fulfill {
+  effect call(order: Order) {
+    try Reserve(order)
+    const receipt = try Charge(order)
+    const [label, invoice] = try.all [Label(order), Invoice(order, receipt)]
+    const event = try carrier.wait()
+    if (!event.accepted || !event.tracking) return "manual review"
+    return try Finalize(order.id, label, invoice, event.tracking)
+  }
+}

@@ -1,0 +1,55 @@
+import { deliver, digest } from "flowvibe/destination"
+
+schema ReleaseRequest { version: string; bundle: string; healthy: boolean }
+schema Artifact { version: string; hash: string }
+schema error InvalidBundle { reason: string }
+
+step BuildArtifact {
+  tier = "sealed"
+  effect call(request: ReleaseRequest): Artifact!InvalidBundle {
+    if (!request.bundle.trim()) throw new InvalidBundle({ reason: "empty bundle" })
+    try Console.log("building " + request.version)
+    return { version: request.version, hash: try Effect.orDie(Effect.try(() => digest(request.bundle))) }
+  }
+}
+
+step SmokeCheck {
+  effect call(artifact: Artifact, bundle: string): boolean!never {
+    return (try Effect.orDie(Effect.try(() => digest(bundle)))) === artifact.hash && bundle.includes("export default")
+  }
+}
+
+const deployKey = (artifact: Artifact) => "deploy:" + artifact.version
+
+step Deploy {
+  tier = "irreversible"
+  idempotency = deployKey
+  retry = { initialMs: 100, factor: 2, maxMs: 1000, maxAttempts: 3 }
+  effect call(artifact: Artifact): string!string {
+    return try Effect.try({ try: () => deliver(deployKey(artifact), artifact.hash), catch: (e) => String(e) })
+  }
+}
+
+step Rollback {
+  tier = "irreversible"
+  idempotency = (receipt: string) => "rollback:" + receipt
+  effect call(receipt: string): string!string {
+    return try Effect.try({ try: () => deliver("rollback:" + receipt, "restore previous version"), catch: (e) => String(e) })
+  }
+}
+
+export flow Release {
+  effect call(request: ReleaseRequest) {
+    const artifact = try BuildArtifact(request)
+    const passed = try SmokeCheck(artifact, request.bundle)
+    if (!passed) return "smoke failed"
+    approval ship = ("ship", "Deploy " + artifact.version + " sha256 " + artifact.hash, { timeout: "6 hours" })
+    if (!ship) return "declined"
+    const receipt = try Deploy(artifact)
+    if (!request.healthy) {
+      compensate restored = Rollback(receipt)
+      return restored
+    }
+    return receipt
+  }
+}

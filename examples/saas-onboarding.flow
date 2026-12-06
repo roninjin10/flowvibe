@@ -1,0 +1,30 @@
+import { deliver } from "flowvibe/destination"
+
+schema Engagement { activated: boolean }
+signal engagement = ("engagement", Engagement)
+
+step Provision {
+  tier = "compensable"
+  effect call(tenant: string): string!string {
+    return try Effect.try({ try: () => deliver("provision:" + tenant, "trial"), catch: (e) => String(e) })
+  }
+}
+
+step Reminder {
+  tier = "irreversible"
+  idempotency = (tenant: string) => "reminder:" + tenant
+  effect call(tenant: string): string!string {
+    return try Effect.try({ try: () => deliver("reminder:" + tenant, "Finish setting up your workspace"), catch: (e) => String(e) })
+  }
+}
+
+export flow Onboard {
+  effect call(tenant: string, delayMs: number) {
+    try Provision(tenant)
+    timer cooldown = (delayMs)
+    const state = try engagement.wait()
+    if (state.activated) return "activated"
+    try Reminder(tenant)
+    return "reminded"
+  }
+}

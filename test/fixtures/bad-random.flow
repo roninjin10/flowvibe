@@ -1,0 +1,3 @@
+flow RandomPlan {
+ effect call() { return Math.random() }
+}

@@ -1,0 +1,6 @@
+step Network {
+ effect call(): string!never {
+  const client = try HttpClient.HttpClient
+  return "ok"
+ }
+}

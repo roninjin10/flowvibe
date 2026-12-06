@@ -1,0 +1,3 @@
+flow Assign {
+ effect call() { let count = 1; count = 2; return count }
+}

@@ -1,0 +1,2 @@
+step Duplicate { effect call(): string!never { return "a" } }
+step Duplicate { effect call(): string!never { return "b" } }

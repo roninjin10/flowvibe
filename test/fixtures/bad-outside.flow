@@ -1,0 +1,4 @@
+step Only {
+ effect call(): string!never { return "ok" }
+}
+effect function outside() { return try Only() }

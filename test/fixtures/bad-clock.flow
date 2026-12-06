@@ -1,0 +1,3 @@
+flow Clock {
+ effect call() { return Date.now() }
+}

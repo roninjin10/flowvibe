@@ -1,0 +1,3 @@
+flow SideEffect {
+ effect call() { try Console.log("bad"); return 1 }
+}

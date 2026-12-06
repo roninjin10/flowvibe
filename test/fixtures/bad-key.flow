@@ -1,0 +1,4 @@
+step Payment {
+ tier = "irreversible"
+ effect call(): string!never { return "ok" }
+}

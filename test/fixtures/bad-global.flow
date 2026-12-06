@@ -1,0 +1,4 @@
+let mutable = 0
+flow GlobalPlan {
+ effect call() { return mutable }
+}

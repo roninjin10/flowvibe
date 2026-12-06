@@ -1,0 +1,266 @@
+import { tokenizer } from "acorn";
+
+// Only tokens drive structure. Vibe owns expression grammar and typing.
+function scan(source) {
+  const lexer = tokenizer(source, {
+    ecmaVersion: "latest",
+    locations: true,
+    sourceType: "module",
+  });
+  const tokens = [];
+  for (;;) {
+    let t;
+    try {
+      t = lexer.getToken();
+    } catch (e) {
+      if (source[lexer.pos] === "@") {
+        lexer.pos++;
+        continue;
+      }
+      break;
+    }
+    if (t.type.label === "eof") break;
+    tokens.push({
+      ...t,
+      s: source.slice(t.start, t.end),
+      line: t.loc.start.line,
+      column: t.loc.start.column + 1,
+      kind: t.type.label,
+    });
+  }
+  return tokens;
+}
+function rewrite(source, edits) {
+  const segments = [];
+  let offset = 0;
+  const code = source
+    .split("\n")
+    .map((text, index) => {
+      const line = index + 1;
+      let out = "",
+        pos = 0;
+      function copy(to) {
+        const length = to - pos;
+        if (length)
+          segments.push({
+            source: { line, column: pos + 1, length },
+            lowered: { line, column: out.length + 1, length },
+          });
+        out += text.slice(pos, to);
+        pos = to;
+      }
+      for (const [t, replacement] of edits.get(line) ?? []) {
+        copy(t.start - offset);
+        out += replacement;
+        pos = t.end - offset;
+      }
+      copy(text.length);
+      offset += text.length + 1;
+      return out;
+    })
+    .join("\n");
+  return { code, segments };
+}
+
+export function analyze({ source, fileName }) {
+  const ts = scan(source),
+    edits = new Map(),
+    diagnostics = [],
+    nodes = [],
+    signals = [],
+    imports = new Set();
+  const at = (i) => ts[i]?.s;
+  const error = (code, t, message) =>
+    diagnostics.push({ code, line: t.line, column: t.column, message });
+  function edit(t, value) {
+    if (!edits.has(t.line)) edits.set(t.line, []);
+    edits.get(t.line).push([t, value]);
+  }
+  let depth = 0,
+    node,
+    parallel = 0,
+    brackets = 0;
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i],
+      s = t.s,
+      n = ts[i + 1],
+      first = ts[i - 1]?.line !== t.line || at(i - 1) === ";";
+    const exported = at(i - 1) === "export" && ts[i - 1].line === t.line;
+    if (!depth && s === "import") {
+      for (
+        let j = i + 1;
+        ts[j] && at(j) !== "from" && ts[j].kind !== "string" && at(j) !== ";";
+        j++
+      )
+        imports.add(at(j));
+    }
+    if (
+      !depth &&
+      (first || exported) &&
+      n?.kind === "name" &&
+      n.line === t.line
+    ) {
+      if (
+        ["step", "task", "flow", "workflow"].includes(s) &&
+        at(i + 2) === "{"
+      ) {
+        const kind = ["step", "task"].includes(s) ? "task" : "workflow";
+        if (s !== kind) edit(t, kind);
+        node = {
+          kind,
+          name: n.s,
+          line: t.line,
+          column: n.column,
+          exported,
+          tier: kind === "task" ? "sealed" : undefined,
+          calls: [],
+          gates: [],
+        };
+        if (nodes.some((x) => x.name === n.s))
+          error("FV1005", n, "Duplicate durable declaration " + n.s);
+        nodes.push(node);
+      } else if (s === "signal" && at(i + 2) === "=" && at(i + 3) === "(") {
+        edit(t, (exported ? "" : "export ") + "const");
+        edit(ts[i + 2], "= Experimental.Durable.signal");
+        signals.push({ name: n.s, line: t.line, key: ts[i + 4]?.value });
+      }
+    }
+    if (node?.kind === "task" && depth === 1) {
+      const field = {
+        tier: "tier",
+        retry: "retryPolicy",
+        idempotency: "idempotencyKey",
+      }[s];
+      const native = at(i - 2) === "static" && at(i - 1) === "readonly";
+      if (n?.s === "=" && (native || (first && typeof field === "string"))) {
+        const key = native ? s : field,
+          v = ts[i + 2];
+        if (!native) edit(t, "static readonly " + key);
+        if (key === "tier") node.tier = v?.value;
+        if (
+          key === "idempotencyKey" &&
+          v &&
+          !["undefined", "null"].includes(v.s) &&
+          v.value !== ""
+        ) {
+          let j = i + 2;
+          while (ts[j + 1]?.line === v.line && at(j + 1) !== ";") j++;
+          node.idempotency = source.slice(v.start, ts[j].end);
+        }
+        if (key === "retryPolicy") {
+          const retry = {};
+          let level = 0;
+          for (let j = i + 2; ts[j] && v?.s === "{"; j++) {
+            if (at(j) === "{") level++;
+            if (at(j) === "}" && !--level) break;
+            if (
+              level === 1 &&
+              at(j + 1) === ":" &&
+              ts[j + 2]?.kind === "num" &&
+              [",", "}"].includes(at(j + 3))
+            )
+              retry[ts[j].value] = ts[j + 2].value;
+          }
+          node.retry = retry;
+          if (
+            ![retry.maxAttempts, retry.expirationMs].some(
+              (x) => Number.isSafeInteger(x) && x > 0,
+            )
+          )
+            error(
+              "FV1002",
+              t,
+              "Declare a positive literal maxAttempts or expirationMs",
+            );
+        }
+      }
+    }
+    if (node?.kind === "workflow" && depth >= 2) {
+      if (
+        first &&
+        n?.kind === "name" &&
+        at(i + 2) === "=" &&
+        ts[i + 2].line === t.line &&
+        ["approval", "timer", "compensate"].includes(s)
+      ) {
+        edit(t, "const");
+        edit(
+          ts[i + 2],
+          "= try" +
+            {
+              approval: " Experimental.Human.confirm",
+              timer: " Experimental.Durable.sleep",
+              compensate: "",
+            }[s],
+        );
+        node.gates.push({
+          kind: s,
+          line: t.line,
+          binding: n.s,
+          target: source
+            .slice(ts[i + 2].end)
+            .split("\n")[0]
+            .trim(),
+        });
+      }
+      if (s === "[" && at(i - 2) === "." && at(i - 3) === "try")
+        parallel = brackets + 1;
+      if (s === "[") brackets++;
+      if (s === "]" && brackets-- === parallel) parallel = 0;
+      const direct =
+        at(i - 1) === "try" ||
+        at(i - 3) === "compensate" ||
+        (parallel && ["[", ","].includes(at(i - 1)));
+      if (
+        direct &&
+        t.kind === "name" &&
+        (n?.s === "(" || (n?.s === "." && at(i + 2) === "child"))
+      ) {
+        node.calls.push({
+          name: s,
+          line: t.line,
+          column: t.column,
+          parallel: !!parallel,
+        });
+      }
+      if (n?.s === "." && at(i + 2) === "wait" && at(i - 1) === "try")
+        node.gates.push({ kind: "signal", line: t.line, target: s });
+    }
+    if (s === "{" || t.kind === "$" + "{") depth++;
+    if (s === "}" && --depth === 0 && node) {
+      if (node.tier === "irreversible" && !node.idempotency)
+        error(
+          "FV1001",
+          node,
+          "Irreversible step " + node.name + " needs idempotency",
+        );
+      node = undefined;
+    }
+  }
+  const seen = new Set(),
+    stack = new Set();
+  function visit(node) {
+    if (seen.has(node)) return;
+    stack.add(node);
+    for (const call of node.calls) {
+      const target = nodes.find((x) => x.name === call.name);
+      if (!target && !imports.has(call.name))
+        error("FV1003", call, "Undeclared step " + call.name);
+      else if (stack.has(target))
+        error("FV1004", call, "Dependency cycle through " + call.name);
+      else if (target) visit(target);
+    }
+    stack.delete(node);
+    seen.add(node);
+  }
+  nodes.forEach(visit);
+  return {
+    ...rewrite(source, edits),
+    diagnostics,
+    plan: { fileName, nodes, signals },
+  };
+}
+export function lower(input) {
+  const { code, segments, diagnostics } = analyze(input);
+  return { code, diagnostics, segments };
+}
