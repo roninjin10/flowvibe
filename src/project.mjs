@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { resolve, relative, join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { findBinary } from "vibelang/binary";
 import { spawnSync } from "node:child_process";
 import { eachMapping, TraceMap } from "@jridgewell/trace-mapping";
 import {
@@ -18,7 +18,7 @@ export function moduleFor(path) {
   const source = read(fileName);
   return { fileName, source, ...analyze({ source, fileName }) };
 }
-function column(mod, line, col) {
+export function column(mod, line, col) {
   const seg = mod.segments.find(
     ({ lowered: x }) =>
       x.line === line && col >= x.column && col < x.column + x.length,
@@ -85,10 +85,7 @@ export function compile(paths, emit = false) {
         files,
       }),
     );
-    const binary = join(
-      dirname(fileURLToPath(import.meta.resolve("vibelang/package.json"))),
-      "bin/vibelang",
-    );
+    const binary = findBinary();
     const run = spawnSync(
       binary,
       [

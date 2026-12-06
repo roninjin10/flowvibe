@@ -53,7 +53,12 @@ export function execute({
           }
           return { id, delivered: approval ?? signal.name };
         }
-        const handle = yield* Durable.spawn(workflow, input);
+        const handle = yield* Durable.spawn(
+          workflow,
+          Schema.decodeUnknownSync(Schema.Struct(workflow.schemas.payload))(
+            input,
+          ),
+        );
         report({ id: handle.id });
         const parked = Effect.gen(function* () {
           let previous = "";

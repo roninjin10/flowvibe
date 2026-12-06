@@ -1,0 +1,24 @@
+
+> flowvibe@0.1.0 bench
+> node test/bench.mjs
+
+v24.22.2 linux x64 vibelang 0.0.16
+fresh CLI 1 files 438 ms
+fresh CLI 15 files 515 ms
+LSP startup through first valid check 437 ms
+test/fixtures/bad-clock.flow EK5505@2,TS6133@1 35.0 ms
+test/fixtures/bad-random.flow EK5505@2,TS6133@1 75.2 ms
+test/fixtures/bad-global.flow EK5505@3,TS6133@2 104.8 ms
+test/fixtures/bad-loop.flow EK5506@2,TS6133@1 21.2 ms
+test/fixtures/bad-assign.flow EK5506@2,TS6133@1 63.8 ms
+test/fixtures/bad-cycle.flow FV1004@2,EK5507@2 37.7 ms
+test/fixtures/bad-boundary.flow EK2109@2,TS6133@1,TS6133@2 106.6 ms
+test/fixtures/bad-tier.flow EK5801@1,TS6133@1,TS6133@3 161.1 ms
+test/fixtures/bad-retry.flow FV1002@2,EK5509@2,TS6133@1 58.9 ms
+test/fixtures/bad-key.flow FV1001@1,TS6133@1 13.3 ms
+test/fixtures/bad-unknown.flow FV1003@2,EK5504@2,TS2304@2,TS6133@1 51.5 ms
+test/fixtures/bad-type.flow TS2345@2,TS6133@1 26.2 ms
+test/fixtures/bad-outside.flow EK5502@4,TS6133@4 91.9 ms
+test/fixtures/bad-effect.flow EK5504@2,TS6133@1 34.8 ms
+test/fixtures/bad-duplicate.flow FV1005@2,TS2451@1,EK5503@1,TS2451@2,EK5503@2,TS6133@1 59.7 ms
+warm edits median 58.9 ms, max 161.1 ms

@@ -14,7 +14,8 @@
   "exports": {
     ".": "./src/runner.mjs",
     "./compiler": "./src/compiler.mjs",
-    "./destination": "./src/destination.mjs"
+    "./destination": "./src/destination.mjs",
+    "./session": "./src/session.mjs"
   },
   "files": [
     "src",
@@ -26,7 +27,8 @@
   ],
   "scripts": {
     "build": "node bin/flowvibe.mjs build examples/*.flow",
-    "test": "npm run build && node --test test/*.test.mjs && node test/crash.mjs"
+    "test": "npm run build && node --test test/*.test.mjs && node test/crash.mjs",
+    "bench": "node test/bench.mjs"
   },
   "dependencies": {
     "effect": "4.1.6",
