@@ -79,14 +79,17 @@ export function analyze({ source, fileName }) {
   let depth = 0,
     node,
     parallel = 0,
-    brackets = 0;
+    brackets = 0,
+    parens = 0,
+    parallelParens = 0;
   for (let i = 0; i < ts.length; i++) {
-    const t = ts[i],
-      s = t.s,
+    const t = ts[i];
+    if (t.kind === "template" || t.kind === "invalidTemplate") continue;
+    const s = t.s,
       n = ts[i + 1],
       first = ts[i - 1]?.line !== t.line || at(i - 1) === ";";
     const exported = at(i - 1) === "export" && ts[i - 1].line === t.line;
-    if (!depth && s === "import") {
+    if (!depth && s === "import" && at(i + 1) !== "(" && at(i + 1) !== ".") {
       for (
         let j = i + 1;
         ts[j] && at(j) !== "from" && ts[j].kind !== "string" && at(j) !== ";";
@@ -136,7 +139,9 @@ export function analyze({ source, fileName }) {
         const key = native ? s : field,
           v = ts[i + 2];
         if (!native) edit(t, "static readonly " + key);
-        if (key === "tier") node.tier = v?.value;
+        if (key === "tier") {
+          node.tier = v?.kind === "string" ? v.value : "dynamic";
+        }
         if (
           key === "idempotencyKey" &&
           v &&
@@ -149,10 +154,12 @@ export function analyze({ source, fileName }) {
         }
         if (key === "retryPolicy") {
           const retry = {};
+          let uncertain = false;
           let level = 0;
           for (let j = i + 2; ts[j] && v?.s === "{"; j++) {
             if (at(j) === "{") level++;
             if (at(j) === "}" && !--level) break;
+            if (level === 1 && ["...", "["].includes(at(j))) uncertain = true;
             if (
               level === 1 &&
               at(j + 1) === ":" &&
@@ -163,6 +170,7 @@ export function analyze({ source, fileName }) {
           }
           node.retry = retry;
           if (
+            uncertain ||
             ![retry.maxAttempts, retry.expirationMs].some(
               (x) => Number.isSafeInteger(x) && x > 0,
             )
@@ -203,14 +211,21 @@ export function analyze({ source, fileName }) {
             .trim(),
         });
       }
-      if (s === "[" && at(i - 2) === "." && at(i - 3) === "try")
+      if (s === "(") parens++;
+      if (s === ")") parens--;
+      if (s === "[" && at(i - 2) === "." && at(i - 3) === "try") {
         parallel = brackets + 1;
+        parallelParens = parens;
+      }
       if (s === "[") brackets++;
       if (s === "]" && brackets-- === parallel) parallel = 0;
       const direct =
         at(i - 1) === "try" ||
         at(i - 3) === "compensate" ||
-        (parallel && ["[", ","].includes(at(i - 1)));
+        (parallel &&
+          parallel === brackets &&
+          parallelParens === parens &&
+          ["[", ","].includes(at(i - 1)));
       if (
         direct &&
         t.kind === "name" &&
@@ -226,9 +241,12 @@ export function analyze({ source, fileName }) {
       if (n?.s === "." && at(i + 2) === "wait" && at(i - 1) === "try")
         node.gates.push({ kind: "signal", line: t.line, target: s });
     }
-    if (s === "{" || t.kind === "$" + "{") depth++;
-    if (s === "}" && --depth === 0 && node) {
-      if (node.tier === "irreversible" && !node.idempotency)
+    if (t.kind === "{" || t.kind === "$" + "{") depth++;
+    if (t.kind === "}" && --depth === 0 && node) {
+      if (
+        (node.tier === "irreversible" || node.tier === "dynamic") &&
+        !node.idempotency
+      )
         error(
           "FV1001",
           node,

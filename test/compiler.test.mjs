@@ -114,3 +114,35 @@ test("CLI checks all examples", () => {
   );
   assert.equal(run.status, 0, run.stderr);
 });
+
+test("check indirect cycles, bounded retries and nested expressions", () => {
+  const graph = analyze({
+    source:
+      "flow First { effect call() { return try Second() } }\nflow Second { effect call() { return try First() } }",
+  });
+  assert.ok(graph.diagnostics.some((d) => d.code === "FV1004"));
+  const retry = (value) =>
+    lower({
+      source:
+        "step Job {\n retry = " +
+        value +
+        "\n effect call(): string!never { return 'ok' }\n}",
+    }).diagnostics.map((d) => d.code);
+  assert.deepEqual(retry("{ expirationMs: 500 }"), []);
+  for (const value of [
+    "{ maxAttempts: -1 }",
+    "{ maxAttempts: 0 }",
+    "{ maxAttempts: 2, ...unbounded }",
+    "{ nested: { maxAttempts: 1 } }",
+  ])
+    assert.deepEqual(retry(value), ["FV1002"]);
+  const nested = analyze({
+    source:
+      "step A { effect call(n: number): number!never {return n} }\nflow B { effect call() {return try.all [A(sum(1, other())), A(2)]} }",
+  });
+  assert.deepEqual(nested.diagnostics, []);
+  assert.deepEqual(
+    nested.plan.nodes[1].calls.map((x) => x.name),
+    ["A", "A"],
+  );
+});
