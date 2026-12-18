@@ -5,7 +5,7 @@ description: Author, inspect, check and recover durable .flow workflows with Vib
 
 # FlowVibe
 
-Use Node 24 in an ESM project. In this checkout run `npm ci` and set `fv=./bin/flowvibe.mjs`. With the package installed use `npx flowvibe`. See [the grammar](docs/language.md).
+Use Node 26.15.1 in an ESM project. In this checkout run `npm ci` and set `fv=./bin/flowvibe.mjs`. With the package installed use `npx flowvibe`. See [the grammar](docs/language.md).
 
 1. Pick a starting workflow in examples. Use release-approval for human gates, order-fulfillment for keyed writes and parallel work, or saas-onboarding for delayed messaging.
 2. Put business inputs and outcomes in Vibe schemas. Give each step an explicit annotated effect call. Move clocks, randomness, mutation and I/O into steps. Keep the flow deterministic. Export one entry flow per CLI module.

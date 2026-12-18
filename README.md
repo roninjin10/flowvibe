@@ -4,7 +4,7 @@
 
 Write a business process in a `.flow` module. Review its irreversible writes before deployment. Resume the same run after a worker dies.
 
-FlowVibe lowers contextual declarations line for line to **VibeLang 0.0.16** and runs native workflows on **Effect 4.1.6** with SQLite. The compiler sees the difference between a journaled step and the plan that calls it. Put `Date.now()` in a plan and get `EK5505` at the original source line. Omit a payment key and get `FV1001`.
+FlowVibe lowers contextual declarations line for line to **VibeLang 0.0.16** and runs native workflows on **Effect 4.2.1** with SQLite. The compiler sees the difference between a journaled step and the plan that calls it. Put `Date.now()` in a plan and get `EK5505` at the original source line. Omit a payment key and get `FV1001`.
 
 ```ts
 export flow Fulfill {
@@ -23,7 +23,7 @@ export flow Fulfill {
 
 ## Run a release
 
-Use Node 24. From the repository root, run the following commands.
+Use Node 26.15.1. From the repository root, run the following commands.
 
 ```sh
 npm ci
