@@ -146,3 +146,11 @@ test("check indirect cycles, bounded retries and nested expressions", () => {
     ["A", "A"],
   );
 });
+
+test("lower explicitly and implicitly exported signals on one line", () => {
+  const source = 'export signal Ready = ("ready"); signal Done = ("done")';
+  assert.equal(
+    lower({ source }).code,
+    'export const Ready = Experimental.Durable.signal ("ready"); export const Done = Experimental.Durable.signal ("done")',
+  );
+});
