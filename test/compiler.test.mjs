@@ -150,6 +150,22 @@ test("check indirect cycles, bounded retries and nested expressions", () => {
   );
 });
 
+test("native retryPolicy records maxAttempts and lowers unchanged", () => {
+  const source = [
+    "task Job {",
+    "  static readonly retryPolicy = { maxAttempts: 3 }",
+    "  effect call(): string!never { return 'ok' }",
+    "}",
+  ].join("\n");
+  const { plan, diagnostics } = analyze({ source });
+  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(
+    plan.nodes.map((x) => [x.name, x.retry]),
+    [["Job", { maxAttempts: 3 }]],
+  );
+  assert.equal(lower({ source }).code, source);
+});
+
 test("lower explicitly and implicitly exported signals on one line", () => {
   const source = 'export signal Ready = ("ready"); signal Done = ("done")';
   assert.equal(
