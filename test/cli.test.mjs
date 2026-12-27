@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve, join } from "node:path";
 
 function cli(cwd, args, status = 0) {
@@ -113,4 +119,38 @@ test("valid source can be inspected and lowered without an exported workflow, bu
   const failed = cli(cwd, ["run", file, "{}", "--db", "private.db"], 1);
   assert.equal(failed.stdout, "");
   assert.match(failed.stderr, /Export exactly one workflow for the CLI/);
+});
+
+test("help, prompt and malformed commands work outside the project root", (t) => {
+  const cwd = mkdtempSync("test/cli-");
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const help = cli(cwd, ["--help"]).stdout;
+  assert.match(help, /run file\.flow input-json --db db/);
+  assert.equal(cli(cwd, []).stdout, help);
+  assert.equal(cli(cwd, ["prompt"]).stdout, readFileSync("SKILL.md", "utf8"));
+  for (const args of [["build"], ["inspect"], ["approve", "db"], ["typo"]]) {
+    const error = cli(cwd, args, 1);
+    assert.equal(error.stdout, "");
+    assert.equal(error.stderr, help);
+  }
+  assert.deepEqual(readdirSync(cwd), []);
+});
+
+test("check emits nothing and a failed build preserves the last good output", (t) => {
+  const cwd = mkdtempSync("test/cli-");
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const file = "demo.flow";
+  const input = join(cwd, file);
+  const output = join(cwd, "dist", file + ".js");
+  writeFileSync(input, "export flow Demo { effect call() { return 1 } }\n");
+  cli(cwd, ["check", file]);
+  assert.deepEqual(readdirSync(cwd), [file]);
+  cli(cwd, ["build", file]);
+  const good = readFileSync(output, "utf8");
+  assert.match(good, /\bDemo\b/);
+  writeFileSync(input, readFileSync("test/fixtures/bad-key.flow"));
+  const failed = cli(cwd, ["build", file], 1);
+  assert.match(failed.stderr, /demo\.flow\(1,6\): FV1001/);
+  assert.equal(readFileSync(output, "utf8"), good);
+  assert.deepEqual(readdirSync(cwd).sort(), [file, "dist"]);
 });
