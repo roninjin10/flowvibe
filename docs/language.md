@@ -31,7 +31,7 @@ const { plan } = analyze(input)
 
 Both functions are pure. The proposed [VIP-84](https://github.com/smithersai/vibelang/blob/vibe/docs/design/vips/0084-project-file-types.md) contract uses 1-based line and column positions. Each copied span has `{source, lowered}` positions with identical UTF-16 lengths. Replacements preserve newlines. A diagnostic in generated glue falls back to column 1 of that line. The CLI stages lowered modules in a private temporary directory and enables experimental builtins. It invokes the native binary shipped by vibelang, adds `--noEmit` for checks and composes output maps through the copied spans. The staging directory is removed on exit. VIP-84 registration remains a proposal.
 
-Run from the root of a Node 24 ESM package. Pass project-relative .flow files together to check or build. Package imports work directly. For local dependencies in the staged project, pass both .flow files and import the emitted relative name such as `./other.flow.js`. The CLI runner compiles one entry file, so use self-contained workflows with package imports for run and delivery. Keep native helpers in packages. Output under dist mirrors the input path, including `.flow.js`, `.flow.d.ts`, `.flow.d.vibe.ts` and `.flow.js.map`.
+Run from the root of an ESM package on Node 26.15.1 or later. Pass project-relative .flow files together to check or build. Package imports work directly. For local dependencies in the staged project, pass both .flow files and import the emitted relative name such as `./other.flow.js`. The CLI runner compiles one entry file, so use self-contained workflows with package imports for run and delivery. Keep native helpers in packages. Output under dist mirrors the input path, including `.flow.js`, `.flow.d.ts`, `.flow.d.vibe.ts` and `.flow.js.map`.
 
 `inspect` is static. Each workflow's ordered calls reference nodes by name. Read parallel flags and gates with their line numbers. Both branches can appear. This graph describes source dependencies. The analyzer recognizes direct names, child calls and step arrays within the module. Imported targets are resolved by Vibe. Use simple literal tiers and retry objects and a named key function for review. Native dynamic expressions and aliases cannot generally be resolved by inspection.
 
@@ -42,6 +42,7 @@ Run from the root of a Node 24 ESM package. Pass project-relative .flow files to
 | FV1003 | A direct step reference must be declared or imported. |
 | FV1004 | Local workflow dependencies must be acyclic. |
 | FV1005 | A durable declaration name must be unique. |
+| FV1006 | The module could not be scanned to its end, so later declarations were not analyzed. |
 | EK5502 / EK5504 | Task outside a workflow, or a workflow trying a non-step effect |
 | EK5505 | Clock, random or module-level mutable binding in a plan |
 | EK5506 / EK5507 | Loop or reassignment, or recursion |
@@ -76,4 +77,4 @@ const outcome = await execute(options)
 
 ## Operations
 
-Treat database access and the delivery CLI as privileged. Authenticate callers and authorize each run and gate before exposing an endpoint. Keep the journal and destination durable, restrict their permissions, back them up with SQLite-aware tooling and retain keys across the full retry horizon. An offline process needs a scheduler or operator to start it again for timeouts. Avoid changing task order, keys, schemas, tier, arguments or branching on in-flight runs. Plan digests only cover part of these changes. Drain or version old workflows before upgrading the experimental runtime.
+Treat database access and the delivery CLI as privileged. Authenticate callers and authorize each run and gate before exposing an endpoint. Keep the journal and destination durable, restrict their permissions, back them up with SQLite-aware tooling and retain keys across the full retry horizon. An offline process needs a scheduler or operator to start it again for timeouts. The runner rejects late approvals and drives expired waits on replay. Handle approval failures explicitly, for example with `catch (error) => error.code` as in the release example. The pinned SQLite runtime can fail to encode an unhandled approval error. Avoid changing task order, keys, schemas, tier, arguments or branching on in-flight runs. Plan digests only cover part of these changes. Drain or version old workflows before upgrading the experimental runtime.

@@ -8,8 +8,10 @@ function scan(source) {
     sourceType: "module",
   });
   const tokens = [];
+  let failure;
   for (;;) {
     let t;
+    const operand = !lexer.exprAllowed;
     try {
       t = lexer.getToken();
     } catch (e) {
@@ -17,26 +19,51 @@ function scan(source) {
         lexer.pos++;
         continue;
       }
+      failure = {
+        line: e.loc.line,
+        column: e.loc.column + 1,
+        message: e.message.replace(/ \(\d+:\d+\)$/, ""),
+      };
       break;
     }
     if (t.type.label === "eof") break;
+    const s = source.slice(t.start, t.end);
+    // Acorn reads TypeScript's postfix `!` as a prefix operator. Keep it in
+    // operand position so a following slash is division, not a regex.
+    if (
+      operand &&
+      t.type.prefix &&
+      s === "!" &&
+      tokens.at(-1)?.loc.end.line === t.loc.start.line
+    )
+      lexer.exprAllowed = false;
     tokens.push({
       ...t,
-      s: source.slice(t.start, t.end),
+      s,
       line: t.loc.start.line,
       column: t.loc.start.column + 1,
       kind: t.type.label,
+      // True while the expression still needs an operand. A trailing `>`
+      // usually closes type arguments.
+      open:
+        /^\??\.$/.test(s) ||
+        (t.type.beforeExpr && lexer.exprAllowed && !/^>+$/.test(s)),
     });
   }
-  return tokens;
+  return { tokens, failure };
 }
 function rewrite(source, edits) {
   const segments = [];
   let offset = 0;
+  // Split where Acorn and TypeScript count lines, keeping each terminator.
   const code = source
-    .split("\n")
+    .split(/(\n|\r(?!\n)|[\u2028\u2029])/)
     .map((text, index) => {
-      const line = index + 1;
+      if (index % 2) {
+        offset += text.length;
+        return text;
+      }
+      const line = index / 2 + 1;
       let out = "",
         pos = 0;
       function copy(to) {
@@ -55,15 +82,15 @@ function rewrite(source, edits) {
         pos = t.end - offset;
       }
       copy(text.length);
-      offset += text.length + 1;
+      offset += text.length;
       return out;
     })
-    .join("\n");
+    .join("");
   return { code, segments };
 }
 
 export function analyze({ source, fileName }) {
-  const ts = scan(source),
+  const { tokens: ts, failure } = scan(source),
     edits = new Map(),
     diagnostics = [],
     nodes = [],
@@ -72,9 +99,33 @@ export function analyze({ source, fileName }) {
   const at = (i) => ts[i]?.s;
   const error = (code, t, message) =>
     diagnostics.push({ code, line: t.line, column: t.column, message });
+  if (failure)
+    error("FV1006", failure, "Cannot scan module: " + failure.message);
   function edit(t, value) {
     if (!edits.has(t.line)) edits.set(t.line, []);
     edits.get(t.line).push([t, value]);
+  }
+  // Full source of the expression starting at a token, across line breaks.
+  function expression(start) {
+    if (!ts[start]) return "";
+    let end = start,
+      level = 0;
+    for (; ts[end + 1]; end++) {
+      const t = ts[end],
+        n = ts[end + 1];
+      if (["(", "[", "{", "${"].includes(t.kind)) level++;
+      if ([")", "]", "}"].includes(t.kind)) level--;
+      if (level > 0) continue;
+      if ([";", ")", "]", "}"].includes(n.kind)) break;
+      if (
+        n.line !== t.loc.end.line &&
+        !t.open &&
+        n.type.binop == null &&
+        ![".", "?.", "?", ":", ",", "=>", "(", "[", "`", "**"].includes(n.kind)
+      )
+        break;
+    }
+    return source.slice(ts[start].start, ts[end].end);
   }
   let depth = 0,
     node,
@@ -148,9 +199,7 @@ export function analyze({ source, fileName }) {
           !["undefined", "null"].includes(v.s) &&
           v.value !== ""
         ) {
-          let j = i + 2;
-          while (ts[j + 1]?.line === v.line && at(j + 1) !== ";") j++;
-          node.idempotency = source.slice(v.start, ts[j].end);
+          node.idempotency = expression(i + 2);
         }
         if (key === "retryPolicy") {
           const retry = {};
@@ -205,10 +254,7 @@ export function analyze({ source, fileName }) {
           kind: s,
           line: t.line,
           binding: n.s,
-          target: source
-            .slice(ts[i + 2].end)
-            .split("\n")[0]
-            .trim(),
+          target: expression(i + 3),
         });
       }
       if (s === "(") parens++;

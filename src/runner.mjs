@@ -11,6 +11,15 @@ export function sqliteLayer(workflow, filename) {
   return Layer.provideMerge(workflow.layer, store);
 }
 
+// A suspended journal can outlive the deadline while no worker is running.
+// Keep expired questions in the engine so it can settle its timeout race.
+function isOpenApproval(wait) {
+  return (
+    wait.reason === "approval" &&
+    (wait.wakeAt == null || wait.wakeAt > Date.now())
+  );
+}
+
 // Keep a worker through timers. Return control at external waits once
 // RunSuspended has committed. Each delivery can use a fresh process.
 export function execute({
@@ -35,7 +44,7 @@ export function execute({
           if (approval) {
             if (
               typeof value !== "boolean" ||
-              !waits.some((w) => w.reason === "approval" && w.name === approval)
+              !waits.some((w) => isOpenApproval(w) && w.name === approval)
             )
               throw Error("Expected open approval and boolean");
             yield* Human.answer(workflow, id, approval, value);
@@ -70,7 +79,7 @@ export function execute({
               );
               if (journal.at(-1)?.eventType === "RunSuspended") {
                 const wait = waits.find(
-                  (w) => w.reason === "approval" || w.reason === "event",
+                  (w) => isOpenApproval(w) || w.reason === "event",
                 );
                 if (wait)
                   return {
@@ -79,7 +88,7 @@ export function execute({
                     name: wait.name,
                     request: wait.request,
                   };
-                if (previous !== waits[0].name) {
+                if (waits[0].reason === "timer" && previous !== waits[0].name) {
                   previous = waits[0].name;
                   report({ id: handle.id, timer: previous });
                 }

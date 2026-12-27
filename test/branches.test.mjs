@@ -103,3 +103,33 @@ test("declines, failed smoke checks, activation and carrier exceptions", async (
     conn.close();
   }
 });
+
+test(
+  "a replay after the approval deadline resumes the timeout",
+  { timeout: 5000 },
+  async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "deadline-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const opts = {
+      workflow: Release,
+      db: join(dir, "runs.db"),
+      input: {
+        request: {
+          version: "expiry",
+          bundle: "export default 1",
+          healthy: true,
+        },
+      },
+    };
+    const parked = await execute(opts);
+    assert.equal(parked.parked, "approval");
+    // Resume beyond the six-hour deadline without sleeping.
+    const now = Date.now;
+    t.mock.method(Date, "now", () => now() + 7 * 60 * 60 * 1000);
+    await assert.rejects(
+      execute({ ...opts, id: parked.id, approval: "ship", value: true }),
+      /Expected open approval/,
+    );
+    assert.deepEqual(await execute(opts), { id: parked.id, result: "timeout" });
+  },
+);

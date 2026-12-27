@@ -65,8 +65,9 @@ export function compile(paths, emit = false) {
         d.message,
     ),
   );
+  // Keep config and files under the same physical root even for a symlinked cwd.
   const dir = fs.mkdtempSync(".flowvibe-"),
-    config = join(dir, "tsconfig.json");
+    config = resolve(dir, "tsconfig.json");
   try {
     const files = mods.map((m) => {
       const p = resolve(dir, m.fileName + ".vibe");
@@ -101,7 +102,7 @@ export function compile(paths, emit = false) {
     const log = (run.stdout + run.stderr)
       .replaceAll(dir + "/", "")
       .replace(/([^\n]+?\.flow)\.vibe\((\d+),(\d+)\)/g, (_, p, l, c) => {
-        const m = mods.find((m) => p.endsWith(m.fileName));
+        const m = mods.find((m) => resolve(p) === resolve(m.fileName));
         return p + "(" + l + "," + (m ? column(m, +l, +c) : c) + ")";
       })
       .trim();

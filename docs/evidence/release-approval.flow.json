@@ -86,7 +86,7 @@
           "kind": "approval",
           "line": 46,
           "binding": "ship",
-          "target": "(\"ship\", \"Deploy \" + artifact.version + \" sha256 \" + artifact.hash, { timeout: \"6 hours\" })"
+          "target": "(\"ship\", \"Deploy \" + artifact.version + \" sha256 \" + artifact.hash, { timeout: \"6 hours\" }) catch (error) => error.code"
         },
         {
           "kind": "compensate",

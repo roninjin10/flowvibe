@@ -43,8 +43,8 @@ export flow Release {
     const artifact = try BuildArtifact(request)
     const passed = try SmokeCheck(artifact, request.bundle)
     if (!passed) return "smoke failed"
-    approval ship = ("ship", "Deploy " + artifact.version + " sha256 " + artifact.hash, { timeout: "6 hours" })
-    if (!ship) return "declined"
+    approval ship = ("ship", "Deploy " + artifact.version + " sha256 " + artifact.hash, { timeout: "6 hours" }) catch (error) => error.code
+    if (ship !== true) return ship === false ? "declined" : ship
     const receipt = try Deploy(artifact)
     if (!request.healthy) {
       compensate restored = Rollback(receipt)

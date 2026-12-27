@@ -42,7 +42,7 @@ $fv approve runs.db "$file" RUN_ID ship yes
 $fv run "$file" "$input" --db runs.db
 ```
 
-The result is `deploy:v1`. Repeating the command returns the journaled result. Use a new version with `healthy: false` to exercise rollback. Use `no` to decline.
+The result is `deploy:v1`. Repeating the command returns the journaled result. Use a new version with `healthy: false` to exercise rollback. Use `no` to decline. If the six-hour deadline passes first, the runner rejects late answers. Repeat the run to record `timeout` without deploying.
 
 ## Try the other workflows
 
