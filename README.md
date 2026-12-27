@@ -83,6 +83,15 @@ npm run bench
 bash test/package.sh
 ```
 
+The [diagnostic column tests](test/columns.property.test.mjs) cover all 25 ordered pairs of CR, LF, CRLF, U+2028 and U+2029 with and without exports and an astral prefix. Another 256 seeded modules mix three to twelve declarations. An independent model checks copied UTF-16 columns and the column-1 fallback for generated text. It checks line breaks in the output and leaves positions on terminators and at EOF unspecified.
+
+After `npm ci`, run the column suite or replay a reported seed.
+
+```sh
+node --test test/columns.property.test.mjs
+COLUMN_SEED=17 node --test test/columns.property.test.mjs
+```
+
 Build emits JavaScript, declarations and maps back to the original source. Import the runner from `flowvibe`, the pure lowering API from `flowvibe/compiler` and an incremental checker from `flowvibe/session`. The [recorded benchmark](docs/evidence/latency.txt) measured 58.9 ms median warm feedback across 15 invalid edits. Fresh CLI checks took 438 ms for one fixture and 515 ms for the batch. Latency varies with the host and workload.
 
 The pinned VibeLang builtins are experimental. Keep running versions available until their journals have drained. See [operations and limits](docs/language.md#operations).
