@@ -129,7 +129,10 @@ test("check indirect cycles, bounded retries and nested expressions", () => {
         "\n effect call(): string!never { return 'ok' }\n}",
     }).diagnostics.map((d) => d.code);
   assert.deepEqual(retry("{ expirationMs: 500 }"), []);
+  assert.deepEqual(retry('{ initialMs: delays[0], "maxAttempts": 2 }'), []);
   for (const value of [
+    "{ initialMs: fast ? maxAttempts : 1 }",
+    "{ initialMs: delay(0, fast ? expirationMs : 500) }",
     "{ maxAttempts: -1 }",
     "{ maxAttempts: 0 }",
     "{ maxAttempts: 2, ...unbounded }",
@@ -152,5 +155,18 @@ test("lower explicitly and implicitly exported signals on one line", () => {
   assert.equal(
     lower({ source }).code,
     'export const Ready = Experimental.Durable.signal ("ready"); export const Done = Experimental.Durable.signal ("done")',
+  );
+});
+
+test("step references use local import names", () => {
+  const { diagnostics } = analyze({
+    source: `import Default, { Charge as Pay, Refund } from "./billing.js"
+flow Checkout {
+  effect call() { return try.all [Default(), Pay(), Refund(), Charge()] }
+}`,
+  });
+  assert.deepEqual(
+    diagnostics.map(({ code, message }) => [code, message]),
+    [["FV1003", "Undeclared step Charge"]],
   );
 });

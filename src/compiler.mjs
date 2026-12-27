@@ -141,12 +141,19 @@ export function analyze({ source, fileName }) {
       first = ts[i - 1]?.line !== t.line || at(i - 1) === ";";
     const exported = at(i - 1) === "export" && ts[i - 1].line === t.line;
     if (!depth && s === "import" && at(i + 1) !== "(" && at(i + 1) !== ".") {
-      for (
-        let j = i + 1;
-        ts[j] && at(j) !== "from" && ts[j].kind !== "string" && at(j) !== ";";
-        j++
-      )
+      // Each import specifier ends with the name bound in this module.
+      let j = i + 1;
+      if (ts[j]?.kind === "name" && [",", "from"].includes(at(j + 1))) {
         imports.add(at(j));
+        j += 2;
+      }
+      if (at(j) === "*" && at(j + 1) === "as") imports.add(at(j + 2));
+      if (at(j) === "{") {
+        for (j++; ts[j] && at(j) !== "}"; j++) {
+          if (ts[j].kind === "name" && [",", "}"].includes(at(j + 1)))
+            imports.add(at(j));
+        }
+      }
     }
     if (
       !depth &&
@@ -206,16 +213,19 @@ export function analyze({ source, fileName }) {
           let uncertain = false;
           let level = 0;
           for (let j = i + 2; ts[j] && v?.s === "{"; j++) {
-            if (at(j) === "{") level++;
-            if (at(j) === "}" && !--level) break;
-            if (level === 1 && ["...", "["].includes(at(j))) uncertain = true;
-            if (
-              level === 1 &&
-              at(j + 1) === ":" &&
-              ts[j + 2]?.kind === "num" &&
-              [",", "}"].includes(at(j + 3))
-            )
-              retry[ts[j].value] = ts[j + 2].value;
+            const kind = ts[j].kind;
+            // Inspect only keys at the start of an outer object member.
+            if (level === 1 && ["{", ","].includes(ts[j - 1].kind)) {
+              if (kind === "..." || kind === "[") uncertain = true;
+              if (
+                at(j + 1) === ":" &&
+                ts[j + 2]?.kind === "num" &&
+                [",", "}"].includes(at(j + 3))
+              )
+                retry[ts[j].value] = ts[j + 2].value;
+            }
+            if (["{", "[", "(", "${"].includes(kind)) level++;
+            if (["}", "]", ")"].includes(kind) && !--level) break;
           }
           node.retry = retry;
           if (

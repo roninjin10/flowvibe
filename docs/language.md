@@ -39,7 +39,7 @@ Run from the root of an ESM package on Node 26.15.1 or later. Pass project-relat
 | --- | --- |
 | FV1001 | An irreversible task needs an explicit key declaration. Its stability and use at the destination remain application responsibilities. |
 | FV1002 | A retry object needs a positive safe integer literal for maxAttempts or expirationMs. |
-| FV1003 | A direct step reference must be declared or imported. |
+| FV1003 | A direct step reference must use a declared name or local import name. After `import { Charge as Pay }`, call `Pay()`. |
 | FV1004 | Local workflow dependencies must be acyclic. |
 | FV1005 | A durable declaration name must be unique. |
 | FV1006 | The module could not be scanned to its end, so later declarations were not analyzed. |
