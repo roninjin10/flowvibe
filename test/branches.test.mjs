@@ -67,6 +67,17 @@ test("declines, failed smoke checks, activation and carrier exceptions", async (
     },
   };
   const pickup = await execute(order);
+  // Reject a malformed payload without consuming the pending carrier wait.
+  await assert.rejects(
+    execute({
+      workflow: Fulfill,
+      db,
+      id: pickup.id,
+      signal: carrier,
+      value: { accepted: false },
+    }),
+    /Missing key/,
+  );
   await execute({
     workflow: Fulfill,
     db,
