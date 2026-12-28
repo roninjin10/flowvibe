@@ -78,3 +78,10 @@ const outcome = await execute(options)
 ## Operations
 
 Treat database access and the delivery CLI as privileged. Authenticate callers and authorize each run and gate before exposing an endpoint. Keep the journal and destination durable, restrict their permissions, back them up with SQLite-aware tooling and retain keys across the full retry horizon. An offline process needs a scheduler or operator to start it again for timeouts. The runner rejects late approvals and drives expired waits on replay. Handle approval failures explicitly, for example with `catch (error) => error.code` as in the release example. The pinned SQLite runtime can fail to encode an unhandled approval error. Avoid changing task order, keys, schemas, tier, arguments or branching on in-flight runs. Plan digests only cover part of these changes. Drain or version old workflows before upgrading the experimental runtime.
+
+## Tested diagnostic
+
+<!-- smithers:examples -->
+- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](../test/docs.test.mjs#L23)
+<!-- tests a90dca3b50b48de824b6e9304d8de817a3ceafb40f08fa0667f82736b5bc2d3a -->
+<!-- /smithers:examples -->

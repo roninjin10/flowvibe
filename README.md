@@ -95,3 +95,12 @@ COLUMN_SEED=17 node --test test/columns.property.test.mjs
 Build emits JavaScript, declarations and maps back to the original source. Import the runner from `flowvibe`, the pure lowering API from `flowvibe/compiler` and an incremental checker from `flowvibe/session`. The [recorded benchmark](docs/evidence/latency.txt) measured 58.9 ms median warm feedback across 15 invalid edits. Fresh CLI checks took 438 ms for one fixture and 515 ms for the batch. Latency varies with the host and workload.
 
 The pinned VibeLang builtins are experimental. Keep running versions available until their journals have drained. See [operations and limits](docs/language.md#operations).
+
+## Tested diagnostic
+
+<!-- smithers:examples -->
+- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](test/docs.test.mjs#L23)
+<!-- tests a90dca3b50b48de824b6e9304d8de817a3ceafb40f08fa0667f82736b5bc2d3a -->
+<!-- /smithers:examples -->
+
+[Refresh this example](https://github.com/smithersai/action/blob/95e3ad4ecaf677af14df86ef0fbb9805ea0f3a03/docs/README.md) after changing the test.

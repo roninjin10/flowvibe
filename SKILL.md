@@ -14,3 +14,10 @@ Use Node 26.15.1 in an ESM project. In this checkout run `npm ci` and set `fv=./
 5. Start with `$fv run file.flow '{"id":"job-1"}' --db runs.db` using the actual named parameters. Copy the returned id. Deliver `$fv approve runs.db file.flow ID ship yes` or `$fv signal runs.db file.flow ID carrier '{"tracking":"A1","accepted":true}'` only after verifying authorization and the open wait.
 6. Repeat the original run command with the same input and database. Preserve the workflow version and destination across retries. Reconcile an uncertain write by key before taking manual action.
 7. Run `npm test` in the checkout. For new external adapters, kill a child after destination commit and before the step returns. Assert one receipt, two attempts, and no repeat of completed predecessors.
+
+## Tested diagnostic
+
+<!-- smithers:examples -->
+- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](test/docs.test.mjs#L23)
+<!-- tests a90dca3b50b48de824b6e9304d8de817a3ceafb40f08fa0667f82736b5bc2d3a -->
+<!-- /smithers:examples -->
