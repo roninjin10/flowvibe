@@ -82,6 +82,6 @@ Treat database access and the delivery CLI as privileged. Authenticate callers a
 ## Tested diagnostic
 
 <!-- smithers:examples -->
-- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](../test/docs.test.mjs#L23)
+- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](https://github.com/roninjin10/flowvibe/blob/main/test/docs.test.mjs#L23)
 <!-- tests a90dca3b50b48de824b6e9304d8de817a3ceafb40f08fa0667f82736b5bc2d3a -->
 <!-- /smithers:examples -->

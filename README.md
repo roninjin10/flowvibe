@@ -99,8 +99,8 @@ The pinned VibeLang builtins are experimental. Keep running versions available u
 ## Tested diagnostic
 
 <!-- smithers:examples -->
-- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](test/docs.test.mjs#L23)
+- An irreversible payment step requires idempotency. The compiler reports `FV1001`. [Test](https://github.com/roninjin10/flowvibe/blob/main/test/docs.test.mjs#L23)
 <!-- tests a90dca3b50b48de824b6e9304d8de817a3ceafb40f08fa0667f82736b5bc2d3a -->
 <!-- /smithers:examples -->
 
-[Refresh this example](https://github.com/smithersai/action/blob/95e3ad4ecaf677af14df86ef0fbb9805ea0f3a03/docs/README.md) after changing the test.
+[Refresh this example](https://github.com/smithersai/action/blob/40d0826e9f0fab38e189aa64ab8fa6a25af23303/docs/README.md) after changing the test.
