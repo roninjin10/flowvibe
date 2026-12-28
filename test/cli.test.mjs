@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
+import fs, {
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { resolve, join } from "node:path";
+import { compile } from "../src/project.mjs";
 
 function cli(cwd, args, status = 0) {
   const run = spawnSync(
@@ -148,6 +149,24 @@ test("check emits nothing and a failed build preserves the last good output", (t
   cli(cwd, ["build", file]);
   const good = readFileSync(output, "utf8");
   assert.match(good, /\bDemo\b/);
+  assert.deepEqual(JSON.parse(readFileSync(output + ".map", "utf8")).sources, [
+    "../demo.flow",
+  ]);
+  writeFileSync(input, "export flow Demo { effect call() { return 2 } }\n");
+  const previous = process.cwd();
+  const read = fs.readFileSync;
+  const mock = t.mock.method(fs, "readFileSync", (path, ...args) =>
+    String(path).endsWith(file + ".js.map") ? "{" : read(path, ...args),
+  );
+  try {
+    process.chdir(cwd);
+    assert.throws(() => compile([file], true), SyntaxError);
+  } finally {
+    process.chdir(previous);
+    mock.mock.restore();
+  }
+  assert.equal(readFileSync(output, "utf8"), good);
+  assert.deepEqual(readdirSync(cwd).sort(), [file, "dist"]);
   writeFileSync(input, readFileSync("test/fixtures/bad-key.flow"));
   const failed = cli(cwd, ["build", file], 1);
   assert.match(failed.stderr, /demo\.flow\(1,6\): FV1001/);

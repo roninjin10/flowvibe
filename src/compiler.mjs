@@ -105,9 +105,8 @@ export function analyze({ source, fileName }) {
     if (!edits.has(t.line)) edits.set(t.line, []);
     edits.get(t.line).push([t, value]);
   }
-  // Full source of the expression starting at a token, across line breaks.
-  function expression(start) {
-    if (!ts[start]) return "";
+  // Last token of the expression, including continuations across lines.
+  function expressionEnd(start) {
     let end = start,
       level = 0;
     for (; ts[end + 1]; end++) {
@@ -125,10 +124,21 @@ export function analyze({ source, fileName }) {
       )
         break;
     }
-    return source.slice(ts[start].start, ts[end].end);
+    return end;
+  }
+  function expression(start, end = expressionEnd(start)) {
+    return ts[start] ? source.slice(ts[start].start, ts[end].end) : "";
+  }
+  function singleToken(start, end) {
+    while (start < end && at(start) === "(" && at(end) === ")") {
+      start++;
+      end--;
+    }
+    return start === end ? ts[start] : undefined;
   }
   let depth = 0,
     node,
+    compensationCall,
     parallel = 0,
     brackets = 0,
     parens = 0,
@@ -195,24 +205,27 @@ export function analyze({ source, fileName }) {
       const native = at(i - 2) === "static" && at(i - 1) === "readonly";
       if (n?.s === "=" && (native || (first && typeof field === "string"))) {
         const key = native ? s : field,
-          v = ts[i + 2];
+          start = i + 2,
+          end = expressionEnd(start),
+          v = singleToken(start, end);
         if (!native) edit(t, "static readonly " + key);
         if (key === "tier") {
           node.tier = v?.kind === "string" ? v.value : "dynamic";
         }
         if (
           key === "idempotencyKey" &&
-          v &&
-          !["undefined", "null"].includes(v.s) &&
-          v.value !== ""
+          ts[start] &&
+          !["undefined", "null"].includes(v?.s) &&
+          v?.value !== ""
         ) {
-          node.idempotency = expression(i + 2);
+          node.idempotency = expression(start, end);
         }
         if (key === "retryPolicy") {
           const retry = {};
           let uncertain = false;
-          let level = 0;
-          for (let j = i + 2; ts[j] && v?.s === "{"; j++) {
+          let level = 0,
+            j = start;
+          for (; ts[j] && at(start) === "{"; j++) {
             const kind = ts[j].kind;
             // Inspect only keys at the start of an outer object member.
             if (level === 1 && ["{", ","].includes(ts[j - 1].kind)) {
@@ -227,10 +240,10 @@ export function analyze({ source, fileName }) {
             if (["{", "[", "(", "${"].includes(kind)) level++;
             if (["}", "]", ")"].includes(kind) && !--level) break;
           }
-          node.retry = retry;
+          node.retry = j === end ? retry : {};
           if (
             uncertain ||
-            ![retry.maxAttempts, retry.expirationMs].some(
+            ![node.retry.maxAttempts, node.retry.expirationMs].some(
               (x) => Number.isSafeInteger(x) && x > 0,
             )
           )
@@ -250,6 +263,7 @@ export function analyze({ source, fileName }) {
         ts[i + 2].line === t.line &&
         ["approval", "timer", "compensate"].includes(s)
       ) {
+        if (s === "compensate") compensationCall = i + 3;
         edit(t, "const");
         edit(
           ts[i + 2],
@@ -277,7 +291,7 @@ export function analyze({ source, fileName }) {
       if (s === "]" && brackets-- === parallel) parallel = 0;
       const direct =
         at(i - 1) === "try" ||
-        at(i - 3) === "compensate" ||
+        i === compensationCall ||
         (parallel &&
           parallel === brackets &&
           parallelParens === parens &&

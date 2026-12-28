@@ -137,6 +137,7 @@ test("check indirect cycles, bounded retries and nested expressions", () => {
     "{ maxAttempts: 0 }",
     "{ maxAttempts: 2, ...unbounded }",
     "{ nested: { maxAttempts: 1 } }",
+    "{ maxAttempts: 3, actual: { maxAttempts: 0 } }.actual",
   ])
     assert.deepEqual(retry(value), ["FV1002"]);
   const nested = analyze({
@@ -148,6 +149,44 @@ test("check indirect cycles, bounded retries and nested expressions", () => {
     nested.plan.nodes[1].calls.map((x) => x.name),
     ["A", "A"],
   );
+});
+
+test("tier and idempotency checks use complete expressions", () => {
+  const inspect = (fields) =>
+    analyze({ source: "step Pay {\n  " + fields + "\n}" });
+  const dynamic = inspect('tier = "irrevers" + "ible"');
+  assert.equal(dynamic.plan.nodes[0].tier, "dynamic");
+  assert.deepEqual(dynamic.diagnostics.map((d) => d.code), ["FV1001"]);
+  for (const key of ["(null)", "((undefined))", '(/* empty */ "")']) {
+    const result = inspect('tier = "irreversible"\n  idempotency = ' + key);
+    assert.equal(result.plan.nodes[0].idempotency, undefined);
+    assert.deepEqual(result.diagnostics.map((d) => d.code), ["FV1001"]);
+  }
+  const keyed = inspect('tier = ("irreversible")\n  idempotency = (id) => id');
+  assert.deepEqual(keyed.diagnostics, []);
+  assert.equal(keyed.plan.nodes[0].idempotency, "(id) => id");
+  assert.deepEqual(inspect('tier = ("sealed")').diagnostics, []);
+});
+
+test("only compensation declarations introduce dependencies", () => {
+  const inspect = (statement) =>
+    analyze({
+      source: `const ready = () => true
+step Undo { effect call() { return 1 } }
+flow Plan {
+  effect call() {
+    ${statement}
+  }
+}`,
+    });
+  const local = inspect("const compensate = !ready()");
+  assert.deepEqual(local.diagnostics, []);
+  assert.deepEqual(local.plan.nodes[1].calls, []);
+  assert.deepEqual(local.plan.nodes[1].gates, []);
+  const real = inspect("compensate undone = Undo()");
+  assert.deepEqual(real.diagnostics, []);
+  assert.deepEqual(real.plan.nodes[1].calls.map((c) => c.name), ["Undo"]);
+  assert.equal(real.plan.nodes[1].gates[0].kind, "compensate");
 });
 
 test("native retryPolicy records maxAttempts and lowers unchanged", () => {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -15,6 +15,24 @@ test("declines, failed smoke checks, activation and carrier exceptions", async (
   const db = join(dir, "runs.db");
   const dest = (process.env.FLOWVIBE_DESTINATION = join(dir, "provider.db"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const order = {
+    workflow: Fulfill,
+    db,
+    input: {
+      order: { id: "review", sku: "book", cents: 500, address: "Main" },
+    },
+  };
+  const value = { tracking: "C123", accepted: true };
+  for (const delivery of [
+    { id: "", signal: carrier, value },
+    { signal: carrier, value },
+    { approval: "ship", value: true },
+  ])
+    await assert.rejects(
+      execute({ ...order, ...delivery }),
+      /Expected a nonempty delivery run id/,
+    );
+  assert.equal(existsSync(dest), false, "no destination receipts created");
   const ship = {
     workflow: Release,
     db,
@@ -59,13 +77,6 @@ test("declines, failed smoke checks, activation and carrier exceptions", async (
     value: { activated: true },
   });
   assert.equal((await execute(trial)).result, "activated");
-  const order = {
-    workflow: Fulfill,
-    db,
-    input: {
-      order: { id: "review", sku: "book", cents: 500, address: "Main" },
-    },
-  };
   const pickup = await execute(order);
   // Reject a malformed payload without consuming the pending carrier wait.
   await assert.rejects(

@@ -25,13 +25,14 @@ export function column(mod, line, col) {
   );
   return seg ? seg.source.column + col - seg.lowered.column : 1;
 }
-function compose(mod) {
-  const base = join("dist", mod.fileName);
+function compose(mod, out) {
+  const base = join(out, mod.fileName);
   fs.copyFileSync(base + ".d.ts", base + ".d.vibe.ts");
   const path = base + ".js.map",
     map = JSON.parse(read(path)),
     gen = new GenMapping({ file: map.file });
-  const source = relative(dirname(path), mod.fileName);
+  // Resolve sources relative to the published map, not the staging directory.
+  const source = relative(join("dist", dirname(mod.fileName)), mod.fileName);
   setSourceContent(gen, source, mod.source);
   eachMapping(
     new TraceMap(map),
@@ -114,8 +115,9 @@ export function compile(paths, emit = false) {
       throw Error([...errors, log].filter(Boolean).join("\n") || "vibe failed");
     if (log) console.error(log);
     if (emit) {
-      fs.cpSync(join(dir, "out"), "dist", { recursive: true });
-      mods.forEach(compose);
+      const out = join(dir, "out");
+      for (const mod of mods) compose(mod, out);
+      fs.cpSync(out, "dist", { recursive: true });
     }
     return mods;
   } finally {

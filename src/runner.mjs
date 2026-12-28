@@ -22,20 +22,28 @@ function isOpenApproval(wait) {
 
 // Keep a worker through timers. Return control at external waits once
 // RunSuspended has committed. Each delivery can use a fresh process.
-export function execute({
-  workflow,
-  db,
-  input,
-  id,
-  approval,
-  signal,
-  value,
-  report = () => {},
-}) {
+export function execute(options) {
+  const {
+    workflow,
+    db,
+    input,
+    id,
+    approval,
+    signal,
+    value,
+    report = () => {},
+  } = options;
+  const delivery =
+    id !== undefined ||
+    "approval" in options ||
+    "signal" in options ||
+    "value" in options;
+  if (delivery && (typeof id !== "string" || !id))
+    return Promise.reject(Error("Expected a nonempty delivery run id"));
   return Effect.runPromise(
     Effect.provide(
       Effect.gen(function* () {
-        if (id) {
+        if (delivery) {
           const runs = yield* Stream.runCollect(Durable.runs());
           const row = runs.find((r) => r.run === id);
           if (!row || row.workflow !== workflow.key)
