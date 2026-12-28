@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { lower, analyze } from "../src/compiler.mjs";
 import { moduleFor, compile } from "../src/project.mjs";
 import { spawnSync } from "node:child_process";
+import { checkDiagnostics, invalid } from "./diagnostics.mjs";
 const read = (p) => readFileSync(p, "utf8");
 const files = readdirSync("examples")
   .filter((x) => x.endsWith(".flow"))
@@ -60,43 +61,10 @@ test("plans show parallel calls, compensation and gates", () => {
   );
 });
 test("negative fixtures, including promoted warnings and exact coordinates", () => {
-  const expected = {
-    clock: [2, "EK5505"],
-    random: [2, "EK5505"],
-    global: [3, "EK5505"],
-    loop: [2, "EK5506"],
-    assign: [2, "EK5506"],
-    cycle: [2, "EK5507", "FV1004"],
-    boundary: [2, "EK2109"],
-    tier: [1, "EK5801"],
-    retry: [2, "FV1002", "EK5509"],
-    key: [1, "FV1001"],
-    unknown: [2, "FV1003"],
-    type: [2, "TS2345"],
-    outside: [4, "EK5502"],
-    effect: [2, "EK5504"],
-    duplicate: [2, "FV1005"],
-  };
-  const paths = Object.keys(expected).map(
-    (k) => "test/fixtures/bad-" + k + ".flow",
-  );
   assert.throws(
-    () => compile(paths),
+    () => compile(invalid.map(({ fileName }) => fileName)),
     (e) => {
-      for (const [k, [line, ...codes]] of Object.entries(expected)) {
-        for (const code of codes)
-          assert.ok(
-            e.message
-              .split("\n")
-              .some(
-                (s) =>
-                  s.startsWith(
-                    "test/fixtures/bad-" + k + ".flow(" + line + ",",
-                  ) && s.includes(code),
-              ),
-            code + " " + e.message,
-          );
-      }
+      checkDiagnostics(e.message, invalid);
       assert.match(e.message, /bad-type.flow\(2,9\): error TS2345/);
       return true;
     },
@@ -224,4 +192,24 @@ flow Checkout {
     diagnostics.map(({ code, message }) => [code, message]),
     [["FV1003", "Undeclared step Charge"]],
   );
+});
+
+test("a partial or misattributed batch cannot qualify a benchmark", () => {
+  const clock = "test/fixtures/bad-clock.flow(2,25): error EK5505: clock";
+  const random = "test/fixtures/bad-random.flow(2,25): error EK5505: random";
+  const both = invalid.filter(({ fileName }) =>
+    /bad-(clock|random)\.flow$/.test(fileName),
+  );
+  assert.equal(both.length, 2);
+  checkDiagnostics(clock + "\n" + random, both);
+  for (const wrong of [
+    "",
+    random.replace("(2,", "(3,"),
+    random.replace("error EK5505", "error EK55050: EK5505"),
+  ]) {
+    assert.throws(
+      () => checkDiagnostics(clock + "\n" + wrong, both),
+      /Missing .*bad-random\.flow:2 EK5505/,
+    );
+  }
 });

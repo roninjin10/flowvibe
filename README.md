@@ -92,7 +92,7 @@ node --test test/columns.property.test.mjs
 COLUMN_SEED=17 node --test test/columns.property.test.mjs
 ```
 
-Build emits JavaScript, declarations and maps back to the original source. Import the runner from `flowvibe`, the pure lowering API from `flowvibe/compiler` and an incremental checker from `flowvibe/session`. The [recorded benchmark](docs/evidence/latency.txt) measured 58.9 ms median warm feedback across 15 invalid edits. Fresh CLI checks took 438 ms for one fixture and 515 ms for the batch. Latency varies with the host and workload.
+Build emits JavaScript, declarations and maps back to the original source. Import the runner from `flowvibe`, the pure lowering API from `flowvibe/compiler` and an incremental checker from `flowvibe/session`. The [recorded benchmark](docs/evidence/latency.txt) measured 58.9 ms median warm feedback across 15 invalid edits. Fresh CLI checks took 438 ms for one fixture and 515 ms for the batch. Both fresh and incremental checks require the expected diagnostic codes on the original line for each fixture. A missing diagnostic stops the benchmark and identifies its source. Latency varies with the host and workload.
 
 The pinned VibeLang builtins are experimental. Keep running versions available until their journals have drained. See [operations and limits](docs/language.md#operations).
 
